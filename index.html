@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrowdGuard & GeoRisk — AI Crowd Safety & Location Risk Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body { background-color: #090d16; color: #e2e8f0; font-family: 'Inter', system-ui, sans-serif; }
+    .mono { font-family: 'Fira Code', 'Consolas', monospace; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #111827; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+    .drag-active { border-color: #38bdf8 !important; background-color: rgba(56, 189, 248, 0.08) !important; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-500/40 flex items-center justify-center">
+          <svg class="w-6 h-6 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <circle cx="12" cy="11" r="3" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold text-white tracking-tight">CrowdGuard & GeoRisk Analytics</h1>
+          <p class="text-xs text-slate-400">YOLO / PyTorch Crowd Density Telemetry & Spatial Geo-Risk Classifier</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded bg-slate-800 text-sky-400 border border-slate-700">Client-Side CSV / XLSX Risk Engine</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Dashboard -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 flex flex-col gap-6">
+
+    <!-- Top Controls & File Import -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div id="dropZone" onclick="document.getElementById('csvInput').click()"
+        class="lg:col-span-7 border-2 border-dashed border-slate-700 hover:border-sky-500/70 bg-slate-900/80 rounded-xl p-4 flex flex-col justify-center cursor-pointer transition">
+        <input type="file" id="csvInput" accept=".csv,.xlsx,.xls,.tsv" class="hidden" onchange="handleFile(event)" />
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </div>
+          <div>
+            <p id="fileStatus" class="text-xs font-medium text-sky-400">Import Geo-Risk CSV / Excel Output (or Drag & Drop here)</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Auto-maps Location, Crowd Count, Density, Baggage Flags & Low/Medium/High Risk classifications</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Dataset Controls</span>
+          <p class="text-[11px] text-slate-500 mt-0.5">Test with YOLO/GeoRisk sample logs or export filtered alerts</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="loadDemoData()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 cursor-pointer">
+            Load Sample Telemetry
+          </button>
+          <button onclick="exportFiltered('xlsx')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium cursor-pointer">
+            Export Report (.XLSX)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <span class="text-xs text-slate-400">Monitored Zones</span>
+        <p id="kpiTotal" class="text-2xl font-bold text-white mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-rose-900/50 rounded-xl p-4">
+        <span class="text-xs text-rose-400">High Risk (Critical)</span>
+        <p id="kpiHigh" class="text-2xl font-bold text-rose-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-amber-900/50 rounded-xl p-4">
+        <span class="text-xs text-amber-400">Medium Risk (Watch)</span>
+        <p id="kpiMed" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-emerald-900/50 rounded-xl p-4">
+        <span class="text-xs text-emerald-400">Low Risk (Normal)</span>
+        <p id="kpiLow" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+      </div>
+      <div class="col-span-2 lg:col-span-1 bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <span class="text-xs text-slate-400">Peak Detected Headcount</span>
+        <p id="kpiPeak" class="text-2xl font-bold text-sky-400 mt-1">0</p>
+      </div>
+    </section>
+
+    <!-- Main Content Grid: Risk Table + YOLO Detection Feed -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left 8 Cols: Geo-Risk Classification Table -->
+      <div class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <button onclick="setFilter('ALL')" id="btnALL" class="filter-btn px-2.5 py-1 rounded text-xs font-medium bg-sky-600 text-white cursor-pointer">All</button>
+            <button onclick="setFilter('HIGH')" id="btnHIGH" class="filter-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-800 text-rose-400 hover:bg-slate-700 cursor-pointer">High Risk</button>
+            <button onclick="setFilter('MEDIUM')" id="btnMEDIUM" class="filter-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-800 text-amber-400 hover:bg-slate-700 cursor-pointer">Medium</button>
+            <button onclick="setFilter('LOW')" id="btnLOW" class="filter-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-800 text-emerald-400 hover:bg-slate-700 cursor-pointer">Low</button>
+          </div>
+          <input id="searchBox" type="text" oninput="applyFilters()" placeholder="Filter by zone, sector, or note..."
+            class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 w-56 focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <div class="overflow-auto mt-3 border border-slate-800 rounded-lg bg-slate-950 max-h-[440px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead id="tableHead" class="bg-slate-900 text-slate-300 sticky top-0 border-b border-slate-800"></thead>
+            <tbody id="tableBody" class="divide-y divide-slate-800/60 text-slate-300">
+              <tr>
+                <td class="p-8 text-center text-slate-500">Import your Geo-Risk CSV/XLSX file or click "Load Sample Telemetry" above.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right 4 Cols: YOLO/PyTorch Pipeline Summary -->
+      <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-4">
+        <div>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">YOLO / PyTorch Telemetry Rules</h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">Classification thresholds applied to frame detections & spatial CSV logs</p>
+        </div>
+
+        <div class="flex flex-col gap-2.5 text-xs">
+          <div class="p-3 rounded-lg bg-rose-950/30 border border-rose-900/50">
+            <div class="flex items-center justify-between font-semibold text-rose-400">
+              <span>HIGH RISK (Stampede / Security Alert)</span>
+              <span>Score ≥ 75</span>
+            </div>
+            <p class="text-slate-400 text-[11px] mt-1">Crowd density > 4.0 persons/m², rapid bottleneck surge, or unattended baggage flagged > 30s.</p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-amber-950/30 border border-amber-900/50">
+            <div class="flex items-center justify-between font-semibold text-amber-400">
+              <span>MEDIUM RISK (Queue / Flow Watch)</span>
+              <span>Score 40–74</span>
+            </div>
+            <p class="text-slate-400 text-[11px] mt-1">Moderate congestion (2.0–4.0 persons/m²) near transit gates or entry choke points.</p>
+          </div>
+
+          <div class="p-3 rounded-lg bg-emerald-950/30 border border-emerald-900/50">
+            <div class="flex items-center justify-between font-semibold text-emerald-400">
+              <span>LOW RISK (Normal Flow)</span>
+              <span>Score < 40</span>
+            </div>
+            <p class="text-slate-400 text-[11px] mt-1">Steady pedestrian movement (< 2.0 persons/m²) with zero stationary object anomalies.</p>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Active Severity Distribution</span>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden flex border border-slate-800">
+            <div id="barHigh" class="bg-rose-500 transition-all" style="width: 0%"></div>
+            <div id="barMed" class="bg-amber-500 transition-all" style="width: 0%"></div>
+            <div id="barLow" class="bg-emerald-500 transition-all" style="width: 0%"></div>
+          </div>
+          <div id="barLegend" class="flex justify-between text-[11px] text-slate-400 mt-1.5">
+            <span>High: 0%</span>
+            <span>Med: 0%</span>
+            <span>Low: 0%</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-800 py-3 px-4 text-center text-xs text-slate-500">
+    CrowdGuard & GeoRisk Analytics • Computer Vision & Spatial Risk Dashboard
+  </footer>
+
+  <script>
+    let allRecords = [];
+    let filteredRecords = [];
+    let headers = [];
+    let activeRiskFilter = "ALL";
+
+    (function setFavicon() {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0284c7"/><path d="M16 6l9 3.5v6.5c0 5.5-3.8 10.2-9 12-5.2-1.8-9-6.5-9-12V9.5L16 6z" fill="#090d16"/><circle cx="16" cy="15" r="3" fill="#38bdf8"/></svg>';
+      const link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/svg+xml";
+      link.href = "data:image/svg+xml;base64," + btoa(svg);
+      document.head.appendChild(link);
+    })();
+
+    const dropZone = document.getElementById("dropZone");
+    dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-active"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-active"));
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("drag-active");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+    });
+
+    function handleFile(e) {
+      if (e.target.files && e.target.files[0]) processFile(e.target.files[0]);
+    }
+
+    function processFile(file) {
+      document.getElementById("fileStatus").textContent = "Loaded: " + file.name;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const data = new Uint8Array(evt.target.result);
+        const wb = XLSX.read(data, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+        loadRecords(rows);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadDemoData() {
+      document.getElementById("fileStatus").textContent = "Loaded: sample_georisk_yolo_telemetry.csv";
+      const demo = [
+        { Zone_ID: "SEC-01", Location: "North Gate Plaza", Coordinates: "17.4486, 78.3908", Crowd_Count: 342, Density_SqM: 4.6, Unattended_Baggage: "YES (48s)", Risk_Score: 89, Risk_Level: "HIGH" },
+        { Zone_ID: "SEC-02", Location: "Central Concourse B", Coordinates: "17.4491, 78.3915", Crowd_Count: 215, Density_SqM: 3.1, Unattended_Baggage: "NO", Risk_Score: 58, Risk_Level: "MEDIUM" },
+        { Zone_ID: "SEC-03", Location: "East Transit Corridor", Coordinates: "17.4479, 78.3922", Crowd_Count: 84, Density_SqM: 1.2, Unattended_Baggage: "NO", Risk_Score: 22, Risk_Level: "LOW" },
+        { Zone_ID: "SEC-04", Location: "South Ticketing Hall", Coordinates: "17.4472, 78.3901", Crowd_Count: 298, Density_SqM: 4.2, Unattended_Baggage: "NO", Risk_Score: 78, Risk_Level: "HIGH" },
+        { Zone_ID: "SEC-05", Location: "West Parking Access", Coordinates: "17.4483, 78.3894", Crowd_Count: 62, Density_SqM: 0.9, Unattended_Baggage: "NO", Risk_Score: 18, Risk_Level: "LOW" },
+        { Zone_ID: "SEC-06", Location: "Platform 3 Escalator", Coordinates: "17.4495, 78.3919", Crowd_Count: 188, Density_SqM: 2.8, Unattended_Baggage: "YES (15s)", Risk_Score: 64, Risk_Level: "MEDIUM" }
+      ];
+      loadRecords(demo);
+    }
+
+    function detectRiskCategory(row) {
+      const riskKey = Object.keys(row).find(k => /risk|level|severity|status|class/i.test(k));
+      if (riskKey) {
+        const val = String(row[riskKey]).toUpperCase();
+        if (val.includes("HIGH") || val.includes("CRIT") || val.includes("SEVERE")) return "HIGH";
+        if (val.includes("MED") || val.includes("MOD") || val.includes("WARN")) return "MEDIUM";
+        if (val.includes("LOW") || val.includes("SAFE") || val.includes("NORM")) return "LOW";
+      }
+      const scoreKey = Object.keys(row).find(k => /score|density|count/i.test(k));
+      if (scoreKey) {
+        const num = parseFloat(row[scoreKey]);
+        if (!isNaN(num)) {
+          if (num >= 75) return "HIGH";
+          if (num >= 40) return "MEDIUM";
+        }
+      }
+      return "LOW";
+    }
+
+    function extractHeadcount(row) {
+      const countKey = Object.keys(row).find(k => /count|crowd|people|persons|head/i.test(k));
+      if (countKey) {
+        const n = parseInt(row[countKey], 10);
+        return isNaN(n) ? 0 : n;
+      }
+      return 0;
+    }
+
+    function loadRecords(rows) {
+      if (!rows || rows.length === 0) return;
+      headers = Object.keys(rows[0]);
+      allRecords = rows.map(r => ({
+        raw: r,
+        _risk: detectRiskCategory(r),
+        _count: extractHeadcount(r)
+      }));
+      updateKPIs();
+      applyFilters();
+    }
+
+    function updateKPIs() {
+      const total = allRecords.length;
+      const high = allRecords.filter(r => r._risk === "HIGH").length;
+      const med = allRecords.filter(r => r._risk === "MEDIUM").length;
+      const low = allRecords.filter(r => r._risk === "LOW").length;
+      const peak = allRecords.reduce((max, r) => Math.max(max, r._count), 0);
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiHigh").textContent = high;
+      document.getElementById("kpiMed").textContent = med;
+      document.getElementById("kpiLow").textContent = low;
+      document.getElementById("kpiPeak").textContent = peak.toLocaleString();
+
+      const pHigh = total ? Math.round((high / total) * 100) : 0;
+      const pMed = total ? Math.round((med / total) * 100) : 0;
+      const pLow = total ? Math.max(0, 100 - pHigh - pMed) : 0;
+
+      document.getElementById("barHigh").style.width = pHigh + "%";
+      document.getElementById("barMed").style.width = pMed + "%";
+      document.getElementById("barLow").style.width = pLow + "%";
+      document.getElementById("barLegend").innerHTML = `<span>High: ${pHigh}%</span><span>Med: ${pMed}%</span><span>Low: ${pLow}%</span>`;
+    }
+
+    function setFilter(level) {
+      activeRiskFilter = level;
+      ["ALL", "HIGH", "MEDIUM", "LOW"].forEach(id => {
+        const btn = document.getElementById("btn" + id);
+        if (id === level) {
+          btn.className = "filter-btn px-2.5 py-1 rounded text-xs font-medium bg-sky-600 text-white cursor-pointer";
+        } else {
+          const color = id === "HIGH" ? "text-rose-400" : id === "MEDIUM" ? "text-amber-400" : id === "LOW" ? "text-emerald-400" : "text-slate-300";
+          btn.className = `filter-btn px-2.5 py-1 rounded text-xs font-medium bg-slate-800 ${color} hover:bg-slate-700 cursor-pointer`;
+        }
+      });
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      filteredRecords = allRecords.filter(item => {
+        if (activeRiskFilter !== "ALL" && item._risk !== activeRiskFilter) return false;
+        if (q) {
+          const joined = Object.values(item.raw).join(" ").toLowerCase();
+          if (!joined.includes(q)) return false;
+        }
+        return true;
+      });
+      renderTable();
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.appendChild(document.createTextNode(String(str)));
+      return div.innerHTML;
+    }
+
+    function renderTable() {
+      const thead = document.getElementById("tableHead");
+      const tbody = document.getElementById("tableBody");
+      if (headers.length === 0) return;
+
+      thead.innerHTML = `<tr>${headers.map(h => `<th class="py-2.5 px-3 font-semibold text-sky-400 whitespace-nowrap">${escapeHtml(h)}</th>`).join("")}</tr>`;
+
+      if (filteredRecords.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="100" class="p-6 text-center text-slate-500">No matching records for current filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filteredRecords.map(item => {
+        const badgeColor = item._risk === "HIGH"
+          ? "bg-rose-950 text-rose-400 border-rose-800"
+          : item._risk === "MEDIUM"
+            ? "bg-amber-950 text-amber-400 border-amber-800"
+            : "bg-emerald-950 text-emerald-400 border-emerald-800";
+
+        return `<tr class="hover:bg-slate-900/70">${headers.map(h => {
+          const val = String(item.raw[h] ?? "");
+          if (/risk|level|severity/i.test(h)) {
+            return `<td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[11px] font-semibold ${badgeColor}">${escapeHtml(val)}</span></td>`;
+          }
+          return `<td class="py-2 px-3 whitespace-nowrap">${escapeHtml(val)}</td>`;
+        }).join("")}</tr>`;
+      }).join("");
+    }
+
+    function exportFiltered(format) {
+      if (!filteredRecords || filteredRecords.length === 0) {
+        alert("Load sample telemetry or import a CSV file first.");
+        return;
+      }
+      const rows = filteredRecords.map(r => r.raw);
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "GeoRisk_Report");
+      XLSX.writeFile(wb, `georisk_${activeRiskFilter.toLowerCase()}_report.${format}`);
+    }
+  </script>
+</body>
+</html>
