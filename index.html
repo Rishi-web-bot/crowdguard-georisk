@@ -239,14 +239,14 @@
     }
 
     function detectRiskCategory(row) {
-      const riskKey = Object.keys(row).find(k => /risk|level|severity|status|class/i.test(k));
+      const riskKey = Object.keys(row).find(k => /level|severity|status|class|risk_level/i.test(k));
       if (riskKey) {
         const val = String(row[riskKey]).toUpperCase();
         if (val.includes("HIGH") || val.includes("CRIT") || val.includes("SEVERE")) return "HIGH";
         if (val.includes("MED") || val.includes("MOD") || val.includes("WARN")) return "MEDIUM";
         if (val.includes("LOW") || val.includes("SAFE") || val.includes("NORM")) return "LOW";
       }
-      const scoreKey = Object.keys(row).find(k => /score|density|count/i.test(k));
+      const scoreKey = Object.keys(row).find(k => /score/i.test(k));
       if (scoreKey) {
         const num = parseFloat(row[scoreKey]);
         if (!isNaN(num)) {
@@ -355,7 +355,7 @@
 
         return `<tr class="hover:bg-slate-900/70">${headers.map(h => {
           const val = String(item.raw[h] ?? "");
-          if (/risk|level|severity/i.test(h)) {
+          if (/level|severity|status|class|risk_level/i.test(h)) {
             return `<td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[11px] font-semibold ${badgeColor}">${escapeHtml(val)}</span></td>`;
           }
           return `<td class="py-2 px-3 whitespace-nowrap">${escapeHtml(val)}</td>`;
